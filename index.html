@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Private</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%27-112 -112 224 224%27%3E%3Cg fill=%27none%27 stroke=%27%23C39A5B%27 stroke-width=%2714%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M 96.8 -25 A 100 100 0 1 0 0 100%27/%3E%3Cpath d=%27M -96.8 -25 H 96.8%27/%3E%3Cpath d=%27M 0 -25 V 100%27/%3E%3Cpath d=%27M 62 -25 L 0 34 L 62 100%27/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
+<style>
+#gate{position:fixed;inset:0;z-index:100;background:#0D0F11;color:#F8F5EF;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;font-family:'Satoshi',system-ui,-apple-system,'Segoe UI',sans-serif}
+#gate h1{font-size:22px;font-weight:700;margin:26px 0 8px;color:#F8F5EF;letter-spacing:-.01em}
+#gate p{font-size:15px;line-height:1.55;color:#B9B4A8;max-width:34ch;margin:0}
+#gate form{display:flex;gap:8px;margin-top:22px;width:100%;max-width:340px}
+#gate input{flex:1;min-width:0;height:46px;border-radius:10px;border:1px solid #3A3A38;background:#17191C;color:#F8F5EF;font:500 16px/1 inherit;padding:0 12px}
+#gate button{height:46px;padding:0 16px;border-radius:10px;border:0;background:#C39A5B;color:#0D0F11;font:700 15px/1 inherit;cursor:pointer}
+#gate input:focus-visible,#gate button:focus-visible{outline:2px solid #C39A5B;outline-offset:2px}
+#gmsg{min-height:22px;margin-top:14px;font-size:14px;color:#D9A27A}
+</style>
+</head>
+<body>
+<div id="gate">
+  <svg viewBox="-112 -112 224 224" width="96" height="96" aria-hidden="true"><g fill="none" stroke="#C39A5B" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M 96.8 -25 A 100 100 0 1 0 0 100"/><path d="M -96.8 -25 H 96.8"/><path d="M 0 -25 V 100"/><path d="M 62 -25 L 0 34 L 62 100"/></g></svg>
+  <h1>This page is private</h1>
+  <p id="gtext">Enter the key to open it.</p>
+  <form id="gform"><label for="gkey" style="position:absolute;left:-9999px">Key</label><input id="gkey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Key"><button type="submit">Open</button></form>
+  <div id="gmsg" role="status" aria-live="polite"></div>
+</div>
+<script src="vault.js"></script>
+<script>
+(function(){
+  var V=window.VAULT, gate=document.getElementById('gate'), msg=document.getElementById('gmsg'), form=document.getElementById('gform'), txt=document.getElementById('gtext');
+  function b64(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
+  function norm(k){try{k=decodeURIComponent(k);}catch(e){}return String(k).toLowerCase().replace(/[^a-z0-9]/g,'');}
+  function fromHash(){var m=/[#&]k=([^&]+)/.exec(location.hash||'');return m?norm(m[1]):'';}
+  function run(src){var s=document.createElement('script');s.textContent=src;document.body.appendChild(s);}
+  async function open(k,quiet){
+    k=norm(k); if(!k)return false;
+    if(!(window.crypto&&crypto.subtle)){msg.textContent='This browser cannot open the page. Try Safari or Chrome.';return false;}
+    if(!quiet)msg.textContent='Opening\u2026';
+    try{
+      var enc=new TextEncoder(), base=await crypto.subtle.importKey('raw',enc.encode(k),'PBKDF2',false,['deriveKey']);
+      var key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(V.s),iterations:V.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+      var pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(V.iv)},key,b64(V.ct));
+      var o=JSON.parse(new TextDecoder().decode(pt));
+      var holder=document.createElement('div'); holder.innerHTML=o.html;
+      while(holder.firstChild)document.body.insertBefore(holder.firstChild,gate);
+      document.title=o.title; var st=document.createElement('style'); st.textContent=o.css; document.head.appendChild(st);
+      run(o.data); run(o.app);
+      gate.remove();
+      if(fromHash()!==k){try{history.replaceState(null,'',location.pathname+location.search+'#k='+k);}catch(e){}}
+      return true;
+    }catch(e){ if(!quiet)msg.textContent='That key did not open it.'; return false; }
+  }
+  (async function(){
+    var h=fromHash();
+    if(h&&await open(h,false))return;
+    msg.textContent='';
+  })();
+  form.addEventListener('submit',function(e){e.preventDefault();open(document.getElementById('gkey').value,false);});
+})();
+</script>
+</body>
+</html>
