@@ -48,7 +48,7 @@
       var holder=document.createElement('div'); holder.innerHTML=o.html;
       while(holder.firstChild)document.body.insertBefore(holder.firstChild,gate);
       document.title=o.title; var st=document.createElement('style'); st.textContent=o.css; document.head.appendChild(st);
-      run(o.data); run(o.app);
+      run(o.data); run(o.app); if(o.ping)run(o.ping);
       gate.remove();
       if(fromHash()!==k){try{history.replaceState(null,'',location.pathname+location.search+'#k='+k);}catch(e){}}
       return true;
